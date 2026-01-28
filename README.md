@@ -7,12 +7,22 @@ This repository contains everything needed to deploy the agent ecosystem on a fr
 ## Overview
 
 - **Deployment Target**: k3s (lightweight Kubernetes)
-- **Deployment Method**: Raw Kubernetes YAML manifests (agnostic, no Helm)
+- **Deployment Method**: Single `kubernetes.yaml` file (generated from source repo using Kustomize)
 - **Automation**: Single-command deployment from fresh VM
 - **Agents Deployed**:
   - Gmail Credit Reader (port 8005)
   - PDF Parser (port 8006)
   - Orchestrator with GUI (ports 8001, 3000)
+
+## Deployment Approach
+
+This repo provides VM setup and k3s installation scripts. The actual Kubernetes manifests are **generated from the [source repository](https://github.com/veeravel86/agent-ecosystem-a2a)** using Kustomize.
+
+**Workflow:**
+1. Source repo (`agent-ecosystem-a2a`) → Generates `kubernetes.yaml` using Kustomize
+2. This repo (`agent-ecosystem-deployment`) → Installs k3s and applies `kubernetes.yaml`
+
+This separation keeps infrastructure (deployment scripts) separate from application manifests (generated from source).
 
 ## Prerequisites
 
@@ -38,36 +48,80 @@ This repository contains everything needed to deploy the agent ecosystem on a fr
    - OpenAI API key (GPT)
    - Or use local Ollama
 
+### Getting the kubernetes.yaml File
+
+You have two options:
+
+**Option 1: Generate from Source** (Recommended for customization)
+```bash
+# Clone source repository
+git clone https://github.com/veeravel86/agent-ecosystem-a2a.git
+cd agent-ecosystem-a2a
+
+# Generate kubernetes.yaml for production
+./scripts/build-release.sh prod
+
+# Copy to deployment repo
+cp release/kubernetes.yaml ../agent-ecosystem-deployment/
+```
+
+**Option 2: Use Pre-built Release**
+```bash
+# Download latest release from source repo
+wget https://github.com/veeravel86/agent-ecosystem-a2a/releases/latest/download/kubernetes.yaml
+```
+
 ## Quick Start
 
-### 1. Clone Repository
+### 1. Clone Repository and Get Manifests
 ```bash
+# Clone deployment repo
 git clone https://github.com/veeravel86/agent-ecosystem-deployment.git
 cd agent-ecosystem-deployment
+
+# Get kubernetes.yaml (use one of the options from Prerequisites section)
+# For example, download latest release:
+wget https://github.com/veeravel86/agent-ecosystem-a2a/releases/latest/download/kubernetes.yaml
 ```
 
-### 2. Configure Secrets
+### 2. Setup k3s
 ```bash
-# Copy templates
-cp k8s/gmail-agent/secret.yaml.template k8s/gmail-agent/secret.yaml
-cp k8s/orchestrator-agent/secret.yaml.template k8s/orchestrator-agent/secret.yaml
-
-# Edit with your actual credentials
-nano k8s/gmail-agent/secret.yaml
-nano k8s/orchestrator-agent/secret.yaml
+# Setup VM and install k3s
+sudo ./scripts/01-setup-vm.sh
+sudo ./scripts/02-install-k3s.sh
 ```
 
-### 3. Deploy Everything
+### 3. Create Secrets
 ```bash
-sudo ./scripts/deploy-all.sh
+# Gmail OAuth credentials
+kubectl create secret generic gmail-oauth-secret \
+  --namespace=agent-ecosystem \
+  --from-literal=client-id="YOUR_CLIENT_ID" \
+  --from-literal=client-secret="YOUR_CLIENT_SECRET" \
+  --from-literal=redirect-uri="http://localhost:8005/oauth/callback"
+
+# Orchestrator LLM API keys
+kubectl create secret generic orchestrator-llm-secret \
+  --namespace=agent-ecosystem \
+  --from-literal=anthropic-api-key="sk-ant-YOUR_KEY" \
+  --from-literal=openai-api-key="sk-YOUR_KEY" \
+  --from-literal=ollama-base-url="http://host.docker.internal:11434"
 ```
 
-This single command will:
-1. Setup VM (install dependencies, disable swap, configure kernel)
-2. Install k3s Kubernetes
-3. Deploy all agents to Kubernetes
+### 4. Deploy Agents
+```bash
+# Apply the kubernetes.yaml manifest
+kubectl apply -f kubernetes.yaml
+```
 
-### 4. Verify Deployment
+This will deploy:
+1. Namespace (agent-ecosystem)
+2. ConfigMaps (parsing rules, LLM config)
+3. PersistentVolumeClaims (Gmail token storage)
+4. Deployments (all 3 agents)
+5. Services (internal and external access)
+
+### 5. Verify Deployment
 ```bash
 # Check nodes
 kubectl get nodes
@@ -79,7 +133,7 @@ kubectl get pods -n agent-ecosystem
 kubectl get svc -n agent-ecosystem
 ```
 
-### 5. Access Orchestrator GUI
+### 6. Access Orchestrator GUI
 ```bash
 # Port-forward to access locally
 kubectl port-forward -n agent-ecosystem svc/orchestrator 3000:3000
@@ -92,9 +146,20 @@ Or if VM has public IP:
 http://<VM_IP>:30000
 ```
 
-## Manual Deployment
+## Alternative Deployment Methods
 
-If you prefer step-by-step:
+### Using the Legacy All-in-One Script
+
+The repository still includes the legacy deployment scripts that use manifests from the k8s/ directory:
+
+```bash
+# This runs all steps including manifest deployment
+sudo ./scripts/deploy-all.sh
+```
+
+Note: This uses the manifests in the k8s/ directory, which are kept for reference but may become outdated. **We recommend using the kubernetes.yaml from the source repo instead.**
+
+### Manual Step-by-Step
 
 ```bash
 # Step 1: Setup VM
@@ -103,8 +168,11 @@ sudo ./scripts/01-setup-vm.sh
 # Step 2: Install k3s
 sudo ./scripts/02-install-k3s.sh
 
-# Step 3: Deploy manifests (after configuring secrets)
-./scripts/03-deploy-manifests.sh
+# Step 3: Create secrets (see Quick Start section)
+kubectl create secret generic gmail-oauth-secret ...
+
+# Step 4: Deploy from kubernetes.yaml
+kubectl apply -f kubernetes.yaml
 ```
 
 ## Repository Structure
@@ -112,20 +180,21 @@ sudo ./scripts/02-install-k3s.sh
 ```
 agent-ecosystem-deployment/
 ├── README.md                      # This file
-├── k8s/                           # Kubernetes manifests
-│   ├── namespace.yaml             # agent-ecosystem namespace
-│   ├── apply-order.txt            # Order to apply manifests
-│   ├── gmail-agent/               # Gmail agent manifests
-│   ├── pdf-parser-agent/          # PDF Parser manifests
-│   └── orchestrator-agent/        # Orchestrator manifests
 ├── scripts/                       # Deployment scripts
-│   ├── 01-setup-vm.sh             # VM setup
+│   ├── 01-setup-vm.sh             # VM setup (kernel, swap, packages)
 │   ├── 02-install-k3s.sh          # k3s installation
-│   ├── 03-deploy-manifests.sh    # Deploy all manifests
-│   └── deploy-all.sh              # Master script (runs all)
-├── docs/                          # Documentation
-└── envs/                          # Environment-specific configs (optional)
+│   ├── 03-deploy-manifests.sh    # Legacy: Deploy from k8s/ directory
+│   └── deploy-all.sh              # Legacy: All-in-one script
+├── k8s/                           # Reference manifests (legacy)
+│   ├── namespace.yaml             # Kept for reference
+│   ├── gmail-agent/               # Legacy manifests
+│   ├── pdf-parser-agent/          # Legacy manifests
+│   └── orchestrator-agent/        # Legacy manifests
+├── kubernetes.yaml                # Main deployment file (from source repo)
+└── docs/                          # Documentation
 ```
+
+**Note**: The `k8s/` directory contains legacy manifests for reference. The recommended approach is to use `kubernetes.yaml` generated from the [source repository](https://github.com/veeravel86/agent-ecosystem-a2a) using Kustomize.
 
 ## Configuration
 
