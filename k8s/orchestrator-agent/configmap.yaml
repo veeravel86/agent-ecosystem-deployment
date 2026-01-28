@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orchestrator-config
+  namespace: agent-ecosystem
+data:
+  llm_config.json: |
+    {
+      "default_provider": "ollama",
+      "providers": {
+        "anthropic": {
+          "models": ["claude-sonnet-4-5", "claude-opus-4-5"]
+        },
+        "openai": {
+          "models": ["gpt-4", "gpt-3.5-turbo"]
+        },
+        "ollama": {
+          "base_url": "http://host.docker.internal:11434",
+          "models": ["llama3.2:3b"]
+        }
+      }
+    }

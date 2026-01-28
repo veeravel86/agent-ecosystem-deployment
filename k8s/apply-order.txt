@@ -1,0 +1,33 @@
+# Order to apply Kubernetes manifests
+# Use kubectl apply -f <file> in this order
+
+# 1. Namespace (must be first)
+namespace.yaml
+
+# 2. ConfigMaps (configuration data)
+gmail-agent/configmap.yaml
+pdf-parser-agent/configmap.yaml
+orchestrator-agent/configmap.yaml
+
+# 3. Secrets (credentials - must exist before pods start)
+gmail-agent/secret.yaml
+orchestrator-agent/secret.yaml
+
+# 4. PersistentVolumeClaims (storage - must exist before pods mount)
+gmail-agent/pvc.yaml
+
+# 5. Deployments (pods)
+gmail-agent/deployment.yaml
+pdf-parser-agent/deployment.yaml
+orchestrator-agent/deployment.yaml
+
+# 6. Services (networking)
+gmail-agent/service.yaml
+pdf-parser-agent/service.yaml
+orchestrator-agent/service.yaml
+orchestrator-agent/service-nodeport.yaml
+
+# Note: Secrets must be created from templates before applying!
+# cp gmail-agent/secret.yaml.template gmail-agent/secret.yaml
+# cp orchestrator-agent/secret.yaml.template orchestrator-agent/secret.yaml
+# Then edit secret.yaml files with actual credentials

@@ -1,0 +1,28 @@
+# Secrets - DO NOT COMMIT
+k8s/*/secret.yaml
+*.secret.yaml
+.env
+.env.local
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Kubernetes
+kubeconfig
+*.kubeconfig
+
+# Temporary files
+*.tmp
+*.bak
+*~

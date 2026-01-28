@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-ecosystem
+  labels:
+    name: agent-ecosystem
+    purpose: agent-a2a-platform

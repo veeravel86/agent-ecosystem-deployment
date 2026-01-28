@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gmail-config
+  namespace: agent-ecosystem
+data:
+  parsing_rules.json: |
+    {
+      "transaction_patterns": {
+        "chase": {
+          "regex": "\\$([0-9,]+\\.[0-9]{2})\\s+at\\s+([A-Za-z0-9\\s\\-\\.]+)\\s+on\\s+(\\d{2}/\\d{2}/\\d{4})",
+          "groups": {"amount": 1, "merchant": 2, "date": 3},
+          "date_format": "%m/%d/%Y"
+        },
+        "citi": {
+          "regex": "([A-Za-z0-9\\s\\.\\-]+)\\s+\\$([0-9,]+\\.[0-9]{2})\\s+(\\d{2}/\\d{2})",
+          "groups": {"merchant": 1, "amount": 2, "date": 3},
+          "date_format": "%m/%d"
+        },
+        "banknorwegian": {
+          "regex": "(\\d{2}\\.\\d{2}\\.\\d{4})\\s+([A-ZÅÄÖa-zåäö0-9\\s\\-\\.,]+?)\\s+\\d{6}\\*+\\d{4}\\s+(?:[0-9]+,[0-9]{2}\\s+)?(?:SEK|NOK|EUR|USD)?\\s*(?:[0-9]+[,\\.][0-9]+)?\\s*([0-9]+,[0-9]{2})\\s*SEK",
+          "groups": {"date": 1, "merchant": 2, "amount": 3},
+          "date_format": "%d.%m.%Y",
+          "comment": "Matches Bank Norwegian PDF format: DD.MM.YYYY Merchant CardNum Amount,CC SEK"
+        },
+        "banknorwegian_simple": {
+          "regex": "(\\d{2}\\.\\d{2}\\.\\d{4})\\s+(.+?)\\s+\\d{6}\\*+\\d{4}\\s+.*?([0-9]+,[0-9]{2})\\s+SEK\\s*$",
+          "groups": {"date": 1, "merchant": 2, "amount": 3},
+          "date_format": "%d.%m.%Y",
+          "comment": "Simpler Bank Norwegian pattern matching end of line"
+        }
+      },
+      "statement_patterns": {
+        "total_balance": [
+          "Total Balance[:\\s]+\\$([0-9,]+\\.[0-9]{2})",
+          "Totalt[:\\s]+([0-9\\s]+[,\\.]\\d{2})\\s*(?:SEK|NOK|kr)?",
+          "Total[:\\s]+([0-9\\s]+[,\\.]\\d{2})\\s*(?:SEK|NOK|kr)?"
+        ],
+        "due_date": [
+          "Payment Due Date[:\\s]+(\\d{2}/\\d{2}/\\d{4})",
+          "Förfallodatum[:\\s]+(\\d{4}-\\d{2}-\\d{2})",
+          "Förfallodatum[:\\s]+(\\d{2}\\.\\d{2}\\.\\d{4})"
+        ],
+        "minimum_payment": [
+          "Minimum Payment[:\\s]+\\$([0-9,]+\\.[0-9]{2})",
+          "Minsta belopp[:\\s]+([0-9\\s]+[,\\.]\\d{2})\\s*(?:SEK|NOK|kr)?"
+        ]
+      }
+    }
+
+  senders_whitelist.json: |
+    {
+      "credit_cards": {
+        "chase": ["noreply@chase.com", "no.reply.alerts@chase.com"],
+        "citi": ["statements@citi.com", "citibank@citi.com"],
+        "amex": ["alerts@americanexpress.com", "statements@aexp.com"],
+        "capital_one": ["no-reply@capitalone.com"],
+        "discover": ["statements@discover.com"],
+        "banknorwegian": ["kreditfaktura@banknorwegian.se", "noreply@banknorwegian.se"]
+      }
+    }

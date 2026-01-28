@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gmail-credit-reader
+  namespace: agent-ecosystem
+  labels:
+    app: gmail-credit-reader
+    component: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gmail-credit-reader
+  template:
+    metadata:
+      labels:
+        app: gmail-credit-reader
+        component: agent
+    spec:
+      containers:
+      - name: gmail-agent
+        image: veeravel86/gmail-credit-reader:v1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8005
+          protocol: TCP
+        env:
+        - name: GMAIL_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: gmail-oauth-secret
+              key: client-id
+        - name: GMAIL_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: gmail-oauth-secret
+              key: client-secret
+        - name: GMAIL_REDIRECT_URI
+          valueFrom:
+            secretKeyRef:
+              name: gmail-oauth-secret
+              key: redirect-uri
+        - name: AGENT_ID
+          value: "gmail_credit_reader"
+        - name: AGENT_PORT
+          value: "8005"
+        - name: LOG_LEVEL
+          value: "INFO"
+        volumeMounts:
+        - name: config
+          mountPath: /app/config
+          readOnly: true
+        - name: tokens
+          mountPath: /app/tokens
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8005
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8005
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: config
+        configMap:
+          name: gmail-config
+      - name: tokens
+        persistentVolumeClaim:
+          claimName: gmail-tokens-pvc

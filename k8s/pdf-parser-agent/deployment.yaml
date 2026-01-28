@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pdf-parser
+  namespace: agent-ecosystem
+  labels:
+    app: pdf-parser
+    component: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pdf-parser
+  template:
+    metadata:
+      labels:
+        app: pdf-parser
+        component: agent
+    spec:
+      containers:
+      - name: pdf-parser
+        image: veeravel86/pdf-parser:v1.0.0
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8006
+          protocol: TCP
+        env:
+        - name: AGENT_ID
+          value: "pdf_parser"
+        - name: AGENT_PORT
+          value: "8006"
+        - name: LOG_LEVEL
+          value: "INFO"
+        volumeMounts:
+        - name: config
+          mountPath: /app/config
+          readOnly: true
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8006
+          initialDelaySeconds: 20
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8006
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: config
+        configMap:
+          name: pdf-parser-config
